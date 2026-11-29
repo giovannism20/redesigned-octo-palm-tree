@@ -31,9 +31,43 @@ class SpeakingRateTrackerTest {
 
             tracker.record("voice", chars = 200, duration = 10.seconds)
 
-            val expected = SpeakingRate.DEFAULT.updatedWith(200, 10.seconds)
-            assertThat(tracker.rateFor("voice")).isEqualTo(expected)
+            assertThat(tracker.rateFor("voice")).isEqualTo(SpeakingRate(20.0))
             assertThat(tracker.rateFor("other")).isEqualTo(SpeakingRate.DEFAULT)
+        }
+
+    @Test
+    fun `the first segments of a voice are averaged evenly`() =
+        runTest {
+            val tracker = tracker()
+
+            tracker.record("voice", chars = 200, duration = 10.seconds)
+            tracker.record("voice", chars = 100, duration = 10.seconds)
+            tracker.record("voice", chars = 150, duration = 10.seconds)
+
+            assertThat(tracker.rateFor("voice").charsPerSecond).isWithin(1e-9).of(15.0)
+        }
+
+    @Test
+    fun `a settled rate barely moves with one sentence, so estimates do not jump`() =
+        runTest {
+            store.saved = SpeakingRates(mapOf("voice" to SpeakingRate(15.0)), "voice")
+            val tracker = tracker()
+            tracker.restore()
+
+            tracker.record("voice", chars = 300, duration = 10.seconds)
+
+            assertThat(tracker.rateFor("voice").charsPerSecond).isWithin(1e-9).of(15.15)
+        }
+
+    @Test
+    fun `after many segments a new one counts for one percent`() =
+        runTest {
+            val tracker = tracker()
+            repeat(150) { tracker.record("voice", chars = 150, duration = 10.seconds) }
+
+            tracker.record("voice", chars = 250, duration = 10.seconds)
+
+            assertThat(tracker.rateFor("voice").charsPerSecond).isWithin(1e-9).of(15.1)
         }
 
     @Test
@@ -84,7 +118,7 @@ class SpeakingRateTrackerTest {
             tracker.restore()
 
             assertThat(tracker.rateFor("old")).isEqualTo(SpeakingRate(12.0))
-            assertThat(tracker.rateFor("voice")).isEqualTo(SpeakingRate.DEFAULT.updatedWith(200, 10.seconds))
+            assertThat(tracker.rateFor("voice")).isEqualTo(SpeakingRate(20.0))
         }
 
     @Test

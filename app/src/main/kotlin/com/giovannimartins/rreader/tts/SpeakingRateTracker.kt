@@ -28,12 +28,17 @@ data class SpeakingRates(
     /** The rate of [voiceId], or [SpeakingRate.DEFAULT] when it was never measured (or is null). */
     fun rateFor(voiceId: String?): SpeakingRate = voiceId?.let(byVoice::get) ?: SpeakingRate.DEFAULT
 
-    /** These rates with one more sample of [voiceId]: [chars] took [duration] to speak at 1.0×. */
+    /**
+     * These rates with one more sample of [voiceId]: [chars] took [duration] to speak at 1.0×; the sample counts
+     * for [weight] (see [SpeakingRate.updatedWith]).
+     */
     fun recorded(
         voiceId: String,
         chars: Int,
         duration: Duration,
-    ): SpeakingRates = SpeakingRates(byVoice + (voiceId to rateFor(voiceId).updatedWith(chars, duration)), voiceId)
+        weight: Double,
+    ): SpeakingRates =
+        SpeakingRates(byVoice + (voiceId to rateFor(voiceId).updatedWith(chars, duration, weight)), voiceId)
 
     /** These rates under [newer] ones: voices measured in both keep the newer rate. */
     fun overriddenBy(newer: SpeakingRates): SpeakingRates =
@@ -50,8 +55,10 @@ interface SpeakingRateStore {
 
 /**
  * Learns how fast each voice speaks from the segments it renders, so chapter durations, seeks in time and
- * time-left estimates are close to what the listener hears. Rates start at [SpeakingRate.DEFAULT] and move by
- * an exponential moving average ([SpeakingRate.updatedWith]).
+ * time-left estimates are close to what the listener hears. Rates start at [SpeakingRate.DEFAULT]; the first
+ * segments of a voice are averaged evenly, then each new one counts for [MIN_WEIGHT] of the rate
+ * ([SpeakingRate.updatedWith]). Sentences vary a lot in pace, so a heavier weight would make every estimate shown
+ * in the app jump with each sentence; rates restored from earlier sessions are already settled.
  *
  * Rates survive restarts in the [store]: [restore] loads them once (the player does it before the first book
  * plays) and changes are saved in [scope] at most every [SAVE_INTERVAL], the first one right away. Safe to use
@@ -70,6 +77,9 @@ class SpeakingRateTracker
         @Volatile
         private var restored = false
         private val changed = Channel<Unit>(Channel.CONFLATED)
+
+        /** How many segments of each voice were blended in, settled voices counting as [SETTLED_SAMPLES]. */
+        private val samples = mutableMapOf<String, Int>()
 
         init {
             scope.launch {
@@ -100,7 +110,12 @@ class SpeakingRateTracker
             duration: Duration,
         ) {
             if (chars < MIN_SAMPLE_CHARS) return
-            state.update { it.recorded(voiceId, chars, duration) }
+            synchronized(samples) {
+                val measured = samples[voiceId] ?: 0
+                samples[voiceId] = measured + 1
+                val weight = (1.0 / (measured + 1)).coerceAtLeast(MIN_WEIGHT)
+                state.update { it.recorded(voiceId, chars, duration, weight) }
+            }
             changed.trySend(Unit)
         }
 
@@ -110,7 +125,10 @@ class SpeakingRateTracker
             restoring.withLock {
                 if (!restored) {
                     val saved = store.load()
-                    state.update { saved.overriddenBy(it) }
+                    synchronized(samples) {
+                        saved.byVoice.keys.forEach { samples.putIfAbsent(it, SETTLED_SAMPLES) }
+                        state.update { saved.overriddenBy(it) }
+                    }
                     restored = true
                 }
             }
@@ -118,6 +136,10 @@ class SpeakingRateTracker
 
         private companion object {
             const val MIN_SAMPLE_CHARS = 40
+
+            /** The weight of a new segment once a voice has settled: a sentence moves the rate by 1% of its gap. */
+            const val MIN_WEIGHT = 0.01
+            const val SETTLED_SAMPLES = 100
 
             /** Rates move slowly, so saving twice a minute at most loses little if the app is killed. */
             val SAVE_INTERVAL = 30.seconds

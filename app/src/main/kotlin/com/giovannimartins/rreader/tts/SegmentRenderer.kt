@@ -52,9 +52,9 @@ sealed interface SegmentAudio {
 /**
  * Renders segments with the [SpeechEngine] into the [AudioCache] (ADR 0003). A segment already in the cache
  * with a readable WAV duration is reused, unless the voice now renders differently (its [Voice.audioKey] holds its
- * render version, so such audio is filed apart), and every rendered or reused segment teaches the
- * [SpeakingRateTracker] how fast the voice speaks, and every segment it renders teaches the [RenderSpeedTracker] how
- * fast it renders on this phone. A voice that renders at speed does so at the request's speed ([RenderSpeeds]), and
+ * render version, so such audio is filed apart). Every segment it renders teaches the [SpeakingRateTracker] how fast
+ * the voice speaks and the [RenderSpeedTracker] how fast it renders on this phone; reused ones were counted when
+ * rendered. A voice that renders at speed does so at the request's speed ([RenderSpeeds]), and
  * audio already cached at another speed is reused as it is. Audio is written to a temporary file and moved into place
  * only when complete, so an interrupted render never looks like a cache hit. Every [TRIM_INTERVAL] renders the
  * cache is trimmed to [MAX_CACHE_BYTES], keeping the most recently rendered segments.
@@ -109,10 +109,18 @@ class SegmentRenderer
                 }
             val audio =
                 speeds.firstNotNullOfOrNull { speed -> cached(fileOf(request, speed), speed) }
-                    ?: synthesize(request, speeds.first())
+                    ?: learnedFrom(request, synthesize(request, speeds.first()))
+            if (audio is SegmentAudio.Ready) trimNowAndThen(audio.file)
+            return audio
+        }
+
+        /** Teaches the speaking rate from a freshly rendered segment; cached ones were counted when rendered. */
+        private fun learnedFrom(
+            request: SegmentRequest,
+            audio: SegmentAudio,
+        ): SegmentAudio {
             if (audio is SegmentAudio.Ready) {
                 rates.record(request.voice.id, request.range.length, audio.durationMillis.milliseconds)
-                trimNowAndThen(audio.file)
             }
             return audio
         }

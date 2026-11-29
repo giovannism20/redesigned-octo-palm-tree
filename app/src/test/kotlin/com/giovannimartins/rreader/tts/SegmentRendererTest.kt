@@ -20,6 +20,7 @@ import java.time.Instant
 import java.time.ZoneOffset
 import java.util.Locale
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SegmentRendererTest {
@@ -70,8 +71,28 @@ class SegmentRendererTest {
         runTest {
             renderer().render(request())
 
-            val expected = SpeakingRate.DEFAULT.updatedWith(text.length, (text.length * MILLIS_PER_CHAR).milliseconds)
+            val expected =
+                SpeakingRate.DEFAULT.updatedWith(
+                    text.length,
+                    (text.length * MILLIS_PER_CHAR).milliseconds,
+                    1.0,
+                )
             assertThat(rates.rateFor(voice.id)).isEqualTo(expected)
+        }
+
+    @Test
+    fun `reused segments do not teach the speaking rate again`() =
+        runTest {
+            val renderer = renderer()
+            renderer.render(request())
+            val learned = rates.rateFor(voice.id)
+
+            renderer.render(request())
+            rates.record(voice.id, chars = 300, duration = 10.seconds)
+
+            // Had the reused segment counted, the new sample would weigh a third instead of half.
+            val expected = learned.updatedWith(300, 10.seconds, 0.5)
+            assertThat(rates.rateFor(voice.id).charsPerSecond).isWithin(1e-9).of(expected.charsPerSecond)
         }
 
     @Test

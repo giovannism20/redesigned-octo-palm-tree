@@ -151,6 +151,9 @@ All notable user-visible changes are documented here. The format follows
 
 ### Fixed
 
+- The time left in the library no longer jumps several minutes up and down
+  right after pressing play: it now settles slowly from what the voice has
+  read, instead of following the pace of each sentence.
 - Removing the book open in the minimized player now closes the player.
 - The library's Listen button turns into Pause while its book is playing.
 - With very large text the player's cover no longer covers the book's title:
