@@ -275,7 +275,7 @@ Each requirement is testable; reference its ID in tests and reviews.
 |------------|-----|
 | `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_MEDIA_PLAYBACK` | Listening with the screen locked runs in a `mediaPlayback` foreground service ([ADR 0014](decisions/0014-target-android-17.md)). |
 | `FOREGROUND_SERVICE_DATA_SYNC` | Text recognition of a scanned book runs in WorkManager's foreground service with the `dataSync` type, the type for importing and processing local files ([ADR 0015](decisions/0015-on-device-ocr-with-bundled-ml-kit.md)). |
-| `POST_NOTIFICATIONS` | Lets that service show its progress on Android 13+ once the user allows notifications in the system settings. Never requested: the library shows the progress and the work runs the same without the notification (ADR 0015). |
+| `POST_NOTIFICATIONS` | Lets the text recognition and the pre-render show their progress on Android 13+. Asked for once, the first time the app opens; the notifications name no book, and the work runs the same without them (ADR 0015, ADR 0025). |
 | `WAKE_LOCK` | The player keeps the CPU awake while reading with the screen off. |
 | `INTERNET` | Catalogue searches and book downloads from Project Gutenberg, and voice package downloads from GitHub, after a user action, over HTTPS to allowlisted hosts only ([ADR 0017](decisions/0017-free-catalogue-from-project-gutenberg.md), [ADR 0018](decisions/0018-offline-neural-voices.md)). |
 | `ACCESS_NETWORK_STATE` | The Explore tab says when the phone is offline, and WorkManager waits for a connection before a download (ADR 0017); ExoPlayer and ML Kit's `datatransport` declare it too. |

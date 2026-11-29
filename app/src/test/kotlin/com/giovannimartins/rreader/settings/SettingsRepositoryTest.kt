@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.giovannimartins.rreader.data.settings.AppSettings
 import com.giovannimartins.rreader.data.settings.Appearance
+import com.giovannimartins.rreader.data.settings.NotificationPromptStore
 import com.giovannimartins.rreader.data.settings.ReadingFont
 import com.giovannimartins.rreader.data.settings.SettingsRepository
 import com.giovannimartins.rreader.data.settings.TextSize
@@ -43,6 +44,19 @@ class SettingsRepositoryTest {
             val settings = repository.settings.first()
             assertThat(settings.defaultVoiceId).isEqualTo("system:engine:pt-br-x-afs-local")
             assertThat(settings.playbackSpeed).isEqualTo(AppSettings.SPEED_RANGE.endInclusive)
+        }
+
+    @Test
+    fun `remembers that notifications were asked for, apart from the listener's settings`() =
+        runTest(UnconfinedTestDispatcher()) {
+            val store = dataStore()
+            val prompt = NotificationPromptStore(store)
+
+            assertThat(prompt.asked()).isFalse()
+            prompt.markAsked()
+
+            assertThat(prompt.asked()).isTrue()
+            assertThat(SettingsRepository(store).settings.first()).isEqualTo(AppSettings())
         }
 
     @Test

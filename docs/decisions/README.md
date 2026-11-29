@@ -31,3 +31,4 @@ record supersedes an old one, and the old one is marked
 | [0022](0022-render-at-the-listening-speed.md) | Render neural voices at the listening speed, and say when a voice cannot keep up | Accepted; player notice replaced by 0023 |
 | [0023](0023-no-slow-voice-notice-in-the-player.md) | No slow-voice notice in the player | Accepted |
 | [0024](0024-render-ahead-on-battery.md) | Render slow voices ahead on battery too, in a foreground job | Accepted |
+| [0025](0025-ask-for-notifications-on-first-launch.md) | Ask for notifications once, the first time the app opens | Accepted |

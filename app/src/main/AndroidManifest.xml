@@ -8,8 +8,8 @@
     <!-- Text recognition of scanned books runs in a dataSync foreground service (ADR 0015). -->
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
     <!--
-        Lets that service show its progress on Android 13+ once notifications are allowed. Never requested: the
-        library shows the progress, and the work goes on without the notification (ADR 0015).
+        Shows the preparation of a book ahead of listening and of a scanned book on Android 13+. Asked for once,
+        the first time the app opens; everything works without it (ADR 0025).
     -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Keeps the CPU awake while reading with the screen off (ExoPlayer wake mode). -->

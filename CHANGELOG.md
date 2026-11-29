@@ -8,6 +8,10 @@ All notable user-visible changes are documented here. The format follows
 
 ### Added
 
+- The first time it opens, the app asks once to show notifications, so the
+  preparation of a book ahead of listening (and of a scanned book) shows
+  in the notifications. Saying no changes nothing else.
+
 - Dora, Alex and Santa now prepare the next part of the book whenever it is
   paused, not only while the phone charges, so it plays without pauses
   afterwards. A silent notification, "Preparando a leitura", shows while

@@ -1,23 +1,28 @@
 package com.giovannimartins.rreader
 
+import android.Manifest
 import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.IntentCompat
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import com.giovannimartins.rreader.data.settings.Appearance
+import com.giovannimartins.rreader.data.settings.NotificationPromptStore
 import com.giovannimartins.rreader.tts.neural.VoiceDownloads
 import com.giovannimartins.rreader.ui.RReaderApp
 import com.giovannimartins.rreader.ui.importer.ImportViewModel
@@ -46,6 +51,12 @@ class MainActivity : ComponentActivity() {
     @Inject
     lateinit var voiceDownloads: VoiceDownloads
 
+    @Inject
+    lateinit var notificationPrompt: NotificationPromptStore
+
+    /** Asks once to show notifications; whatever the answer, the app goes on ([NotificationPrompt]). */
+    private val notificationPermission = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
+
     private var openPlayerRequests by mutableIntStateOf(0)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -59,6 +70,7 @@ class MainActivity : ComponentActivity() {
             handleIntent(intent)
             // Here rather than in the Application, which every process of the app and every unit test creates.
             lifecycleScope.launch { voiceDownloads.discardLeftovers() }
+            lifecycleScope.launch { askForNotificationsOnce() }
         }
         setContent {
             val appearance by settingsViewModel.appearance.collectAsStateWithLifecycle()
@@ -71,6 +83,18 @@ class MainActivity : ComponentActivity() {
             RReaderTheme(darkTheme = darkTheme, textSize = shown.textSize) {
                 RReaderApp(importViewModel = importViewModel, openPlayerRequests = openPlayerRequests)
             }
+        }
+    }
+
+    /**
+     * The first time the app opens, asks to show notifications: the playback controls show either way, but the
+     * preparation of a book ahead of listening and of a scanned book only show with them (ADR 0025).
+     */
+    private suspend fun askForNotificationsOnce() {
+        val granted = NotificationManagerCompat.from(this).areNotificationsEnabled()
+        if (NotificationPrompt.shouldAsk(Build.VERSION.SDK_INT, granted, notificationPrompt.asked())) {
+            notificationPrompt.markAsked()
+            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
     }
 
