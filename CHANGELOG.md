@@ -14,8 +14,9 @@ All notable user-visible changes are documented here. The format follows
   they do; it stops when you press play or the battery gets low.
 
 - The library has two parts: Ouvindo, with every book you are in the
-  middle of (the last one listened to first), and Na biblioteca, with the
-  others (not started, finished or being prepared). Each book shows up once.
+  middle of (the last one listened to first), and Na biblioteca, with every
+  book and a search by title or author (accents and capitals do not matter:
+  "memorias" finds "Memórias Póstumas").
 
 - Natural voices now speak at the chosen speed themselves instead of being
   sped up afterwards: they sound more natural above 1.0× and are prepared

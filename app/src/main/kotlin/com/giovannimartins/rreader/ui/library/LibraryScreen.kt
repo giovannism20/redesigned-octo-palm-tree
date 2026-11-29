@@ -74,6 +74,7 @@ fun LibraryRoute(
             onOpenPlayer()
         },
         onPause = viewModel::pause,
+        onSearch = viewModel::search,
         onRemove = viewModel::remove,
         onRetry = viewModel::retry,
         modifier = modifier,
@@ -94,6 +95,7 @@ fun LibraryScreen(
     onRetry: () -> Unit,
     modifier: Modifier = Modifier,
     onPause: () -> Unit = {},
+    onSearch: (String) -> Unit = {},
 ) {
     var pendingRemoval by rememberSaveable { mutableStateOf<String?>(null) }
     when (state) {
@@ -113,6 +115,7 @@ fun LibraryScreen(
                 onPause = onPause,
                 onRemove = { pendingRemoval = it },
                 modifier = modifier.fillMaxSize(),
+                onSearch = onSearch,
             )
         }
     }

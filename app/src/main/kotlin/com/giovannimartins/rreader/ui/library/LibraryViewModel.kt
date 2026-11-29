@@ -14,6 +14,7 @@ import com.giovannimartins.rreader.ui.player.NowPlaying
 import com.giovannimartins.rreader.ui.player.PlaybackControls
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
@@ -37,8 +38,12 @@ sealed interface LibraryUiState {
     data class Content(
         /** The books the listener is in the middle of ([LibraryBook.inProgress]), most recently listened first. */
         val listening: List<LibraryBook>,
-        /** Every other book: not started, finished, being prepared or failed. */
+        /** Every book of the library that matches [query] (all of them while it is blank). */
         val shelf: List<LibraryBook>,
+        /** What the listener searches the library for; blank while not searching. */
+        val query: String = "",
+        /** Whether the library has any book at all, whatever [query] finds. */
+        val hasBooks: Boolean = listening.isNotEmpty() || shelf.isNotEmpty(),
         /** Estimated listening time left by book id, for books that are ready and not finished. */
         val timeLeft: Map<String, Duration> = emptyMap(),
         /** The book being listened to right now, or null when nothing plays. */
@@ -62,6 +67,9 @@ class LibraryViewModel
                 emit(AppSettings())
             }
 
+        /** What the listener searches the library for. */
+        private val query = MutableStateFlow("")
+
         /** Asks to read the library again after it could not be read. */
         private val retries = Channel<Unit>(Channel.CONFLATED)
 
@@ -70,16 +78,19 @@ class LibraryViewModel
          * for a cursor), which the screen explains instead of the app closing; [retry] reads it again.
          */
         val state: StateFlow<LibraryUiState> =
-            combine<List<LibraryBook>, AppSettings, SpeakingRates, String?, LibraryUiState>(
+            combine<List<LibraryBook>, AppSettings, SpeakingRates, String?, String, LibraryUiState>(
                 repository.books,
                 preferences,
                 rates.rates,
                 playback.nowPlaying.map { it?.takeIf(NowPlaying::isPlaying)?.bookId }.distinctUntilChanged(),
-            ) { books, prefs, learned, playing ->
+                query,
+            ) { books, prefs, learned, playing, searched ->
                 LibraryUiState.Content(
                     playingBookId = playing,
                     listening = books.filter(LibraryBook::inProgress),
-                    shelf = books.filterNot(LibraryBook::inProgress),
+                    shelf = LibrarySearch.filter(books, searched),
+                    query = searched,
+                    hasBooks = books.isNotEmpty(),
                     timeLeft =
                         books
                             .mapNotNull { book -> LibraryTimeLeft.of(book, prefs, learned)?.let { book.id to it } }
@@ -98,6 +109,11 @@ class LibraryViewModel
 
         /** Pauses the book being listened to. */
         fun pause() = playback.pause()
+
+        /** Shows the books whose title or author match [text] ([LibrarySearch]); a blank text shows them all. */
+        fun search(text: String) {
+            query.value = text
+        }
 
         /** Reads the library again after it was [LibraryUiState.Unavailable]. */
         fun retry() {

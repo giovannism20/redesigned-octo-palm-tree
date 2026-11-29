@@ -115,14 +115,39 @@ class LibraryScreenTest {
     }
 
     @Test
-    fun `books in progress are under Listening, the others under In your library`() {
+    fun `books in progress are under Listening, and every book under In your library`() {
         show(ready("Helena"), ready("Iaiá Garcia").copy(charsRead = 0))
 
         fun top(text: String) = compose.onNodeWithText(text).getUnclippedBoundsInRoot().top
         assertThat(top("Listening")).isLessThan(top("In your library"))
-        assertThat(top("In your library")).isLessThan(top("Not started"))
-        // Only the book in progress has a Listen button; the other is listened to by tapping its row.
+        assertThat(top("In your library")).isLessThan(top("Search by title or author"))
+        // Only the card of the book in progress has a Listen button; rows are listened to by tapping them.
         assertThat(compose.onAllNodes(hasText("Listen") and hasClickAction()).fetchSemanticsNodes()).hasSize(1)
+        compose.onNodeWithText("Search by title or author").assertExists()
+    }
+
+    @Test
+    fun `a search that finds nothing says so`() {
+        compose.setContent {
+            RReaderTheme {
+                LibraryScreen(
+                    state =
+                        LibraryUiState.Content(
+                            listening = emptyList(),
+                            shelf = emptyList(),
+                            query = "Iracema",
+                            hasBooks = true,
+                        ),
+                    onAddBook = {},
+                    onPlay = {},
+                    onRemove = {},
+                    onRetry = {},
+                )
+            }
+        }
+
+        compose.onNodeWithText("No book in your library matches “Iracema”.").assertExists()
+        compose.onNodeWithText("Add a PDF or EPUB", substring = true).assertDoesNotExist()
     }
 
     private fun countAddButtons() =
@@ -141,7 +166,7 @@ class LibraryScreenTest {
                         state =
                             LibraryUiState.Content(
                                 listening = books.filter { it.inProgress },
-                                shelf = books.filterNot { it.inProgress },
+                                shelf = books.toList(),
                                 timeLeft = started?.let { mapOf(it.id to 3.hours) }.orEmpty(),
                                 playingBookId = playingBookId,
                             ),

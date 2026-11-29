@@ -12,19 +12,27 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.giovannimartins.rreader.R
@@ -45,6 +53,7 @@ internal fun LibraryContent(
     onPause: () -> Unit,
     onRemove: (String) -> Unit,
     modifier: Modifier = Modifier,
+    onSearch: (String) -> Unit = {},
 ) {
     LazyColumn(
         modifier = modifier,
@@ -59,13 +68,14 @@ internal fun LibraryContent(
             )
         }
         item { AddBookButton(onClick = onAddBook) }
-        if (state.listening.isEmpty() && state.shelf.isEmpty()) {
+        if (!state.hasBooks) {
             item { LibraryEmptyState() }
         }
         if (state.listening.isNotEmpty()) {
             item { SectionHeading(R.string.library_listening) }
         }
-        items(state.listening, key = { it.id }) { book ->
+        // A book in progress is in both parts, so each part keys its items apart.
+        items(state.listening, key = { "listening:${it.id}" }) { book ->
             ListeningCard(
                 book = book,
                 timeLeft = state.timeLeft[book.id],
@@ -75,10 +85,21 @@ internal fun LibraryContent(
                 onRemove = { onRemove(book.id) },
             )
         }
-        if (state.shelf.isNotEmpty()) {
+        if (state.hasBooks) {
             item { SectionHeading(R.string.library_shelf) }
+            item { LibrarySearchField(query = state.query, onSearch = onSearch) }
         }
-        items(state.shelf, key = { it.id }) { book ->
+        if (state.query.isNotBlank() && state.shelf.isEmpty()) {
+            item {
+                Text(
+                    text = stringResource(R.string.library_search_none, state.query.trim()),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                )
+            }
+        }
+        items(state.shelf, key = { "shelf:${it.id}" }) { book ->
             LibraryBookRow(
                 book = book,
                 timeLeft = state.timeLeft[book.id],
@@ -87,6 +108,38 @@ internal fun LibraryContent(
             )
         }
     }
+}
+
+/** Searches the whole library by title or author as the listener types; the cross clears it. */
+@Composable
+private fun LibrarySearchField(
+    query: String,
+    onSearch: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val keyboard = LocalSoftwareKeyboardController.current
+    val hideKeyboard = { keyboard?.hide() }
+    OutlinedTextField(
+        value = query,
+        onValueChange = onSearch,
+        label = { Text(stringResource(R.string.library_search_label)) },
+        leadingIcon = { Icon(painterResource(R.drawable.ic_search), contentDescription = null) },
+        trailingIcon = {
+            if (query.isNotEmpty()) {
+                IconButton(onClick = { onSearch("") }) {
+                    Icon(
+                        painterResource(R.drawable.ic_close),
+                        contentDescription = stringResource(R.string.library_search_clear),
+                    )
+                }
+            }
+        },
+        singleLine = true,
+        textStyle = MaterialTheme.typography.bodyLarge,
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        keyboardActions = KeyboardActions(onSearch = { hideKeyboard() }),
+        modifier = modifier.fillMaxWidth(),
+    )
 }
 
 /** The heading of a part of the library: the books being listened to, or the others. */

@@ -11,6 +11,9 @@
     <string name="library_empty_body">Adicione um PDF ou EPUB para começar a ouvir.</string>
     <string name="library_listening">Ouvindo</string>
     <string name="library_shelf">Na biblioteca</string>
+    <string name="library_search_label">Buscar por título ou autor</string>
+    <string name="library_search_clear">Limpar a busca</string>
+    <string name="library_search_none">Nenhum livro da sua biblioteca corresponde a “%1$s”.</string>
     <string name="library_untitled">Sem título</string>
     <string name="library_preparing">Preparando o livro…</string>
     <string name="library_not_started">Não iniciado</string>
